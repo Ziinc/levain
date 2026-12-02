@@ -8,7 +8,15 @@ all-features = true
 # Flag only unmaintained crates the workspace depends on directly; transitive
 # ones are the upstream crate's call.
 unmaintained = "workspace"
-ignore = []
+# tauri-bundler (levain-pack) always links rpm, whose pgp does RPM signing.
+# levain-pack signs nothing, so this code never runs. Drop these once
+# tauri-bundler's rpm moves past pgp 0.20.
+ignore = [
+  { id = "RUSTSEC-2023-0071", reason = "rsa: pgp's RPM signing, never run by levain-pack" },
+  { id = "RUSTSEC-2025-0144", reason = "ml-dsa: pgp's RPM signing, never run by levain-pack" },
+  { id = "RUSTSEC-2026-0387", reason = "crypto-bigint: pgp's RPM signing, never run by levain-pack" },
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek: pgp's RPM signing, never run by levain-pack" },
+]
 
 [licenses]
 # Every crate under a dual license must offer at least one of these.
