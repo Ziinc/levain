@@ -90,7 +90,10 @@ pub fn patch_manifest(xml: &str, permissions: &[String]) -> Result<String, Strin
 /// app first asks for the camera (`NSCameraUsageDescription`), merged into
 /// `existing` (the host project's own `Info.ios.plist`, which Tauri merges
 /// into the app's) or a new plist.
-pub fn merge_info_plist(existing: Option<&str>, entries: &[(String, String)]) -> Result<String, String> {
+pub fn merge_info_plist(
+    existing: Option<&str>,
+    entries: &[(String, String)],
+) -> Result<String, String> {
     const EMPTY: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n</dict>\n</plist>\n";
     let base = existing.unwrap_or(EMPTY);
     let at = base
@@ -182,7 +185,10 @@ pub fn init(
         // Tauri merges this file, beside its config, into the app's Info.plist.
         let path = project.join("Info.ios.plist");
         let existing = std::fs::read_to_string(&path).ok();
-        write(&path, &merge_info_plist(existing.as_deref(), &options.ios_info)?)?;
+        write(
+            &path,
+            &merge_info_plist(existing.as_deref(), &options.ios_info)?,
+        )?;
     }
     crate::cmd(project, "npm", &init_args(platform, config), env)?;
     match platform {

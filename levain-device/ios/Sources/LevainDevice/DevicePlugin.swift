@@ -24,7 +24,7 @@ class DevicePlugin: Plugin {
     DispatchQueue.main.async {
       let root =
         UIApplication.shared.connectedScenes
-        .compactMap({ ($0 as? UIWindowScene)?.keyWindow })
+        .compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) })
         .first?.rootViewController ?? UIViewController()
       Tauri.onWebviewCreated(webview: WKWebView(frame: .zero), viewController: root)
       invoke.resolve()
@@ -44,7 +44,7 @@ class DevicePlugin: Plugin {
     DispatchQueue.main.async {
       guard
         let root = UIApplication.shared.connectedScenes
-          .compactMap({ ($0 as? UIWindowScene)?.keyWindow })
+          .compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) })
           .first?.rootViewController
       else {
         invoke.reject("no window to share from")
