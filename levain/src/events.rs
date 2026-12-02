@@ -80,6 +80,11 @@ pub fn instance(args: &[String], cwd: &str) -> Value {
     json!({"type": "instance", "args": args, "cwd": cwd})
 }
 
+/// Android's back button, while the app intercepts it (`back.intercept`).
+pub fn back() -> Value {
+    json!({"type": "back"})
+}
+
 /// A platform call's result.
 pub fn reply(reference: Value, result: Value) -> Value {
     json!({"type": "reply", "ref": reference, "result": result})
@@ -132,6 +137,7 @@ mod tests {
             "window" => window(w(), s("event"), a["extra"].clone()),
             "tray" => tray(s("event")),
             "shortcut" => shortcut(s("keys")),
+            "back" => back(),
             "instance" => instance(
                 &a["args"]
                     .as_array()
@@ -175,6 +181,7 @@ mod tests {
         let all = [
             "action",
             "appearance",
+            "back",
             "change",
             "click",
             "drag",

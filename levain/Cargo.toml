@@ -17,6 +17,12 @@ components-gpui-kit = []
 # `location.current` on phones. Off by default: the plugin declares the
 # location permissions, which every app built with it then asks for.
 geolocation = ["dep:tauri-plugin-geolocation"]
+# `biometric.*` calls on phones (Face ID, Touch ID, fingerprint). iOS apps
+# need an NSFaceIDUsageDescription (`levain-pack init --ios-info`).
+biometric = ["dep:tauri-plugin-biometric"]
+# `barcode.scan` on phones. It adds the camera permission; iOS apps need an
+# NSCameraUsageDescription.
+barcode = ["dep:tauri-plugin-barcode-scanner"]
 # Serves the app's windows to Playwright clients (gpui-playwright) when
 # GPUI_PLAYWRIGHT is set. Test builds only: release builds leave it out.
 playwright = ["dep:gpui-playwright", "gpui-kit/test-support", "gpui-playwright/painted-text"]
@@ -50,6 +56,8 @@ tauri-plugin-notification = "2"
 # open_url: tauri-gpui's platform leaves URLs to it.
 tauri-plugin-opener = "2"
 serde_json = "1"
+# The share sheet, phone secrets and Android's back button.
+levain-device = { path = "../levain-device" }
 # `app.info`'s locale.
 sys-locale = "0.3"
 # Tauri's defaults without `dbus`, as tauri-plugin-gpui has them: TAO's portal
@@ -71,6 +79,9 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-deep-link = "2"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-updater = "2"
+# `secret.*` calls: the macOS Keychain, Windows Credential Manager or the
+# Secret Service on Linux.
+keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 
 # The portal's colour scheme, read off the main thread (`portal.rs`). Both
 # are already in the tree, through rfd and async-io.
@@ -92,6 +103,8 @@ tauri-plugin-haptics = "2"
 # `location.*` calls, with the `geolocation` feature: it adds the location
 # permissions to the app.
 tauri-plugin-geolocation = { version = "2", optional = true }
+tauri-plugin-biometric = { version = "2", optional = true }
+tauri-plugin-barcode-scanner = { version = "2", optional = true }
 
 [dev-dependencies]
 # GPUI's headless test platform (`TestAppContext`, `#[gpui_kit::test]`), and
