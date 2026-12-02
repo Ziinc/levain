@@ -71,7 +71,7 @@
   {"name": "app.restart", "json": {"call": "app.restart", "ref": 82, "args": {}}},
   {"name": "share.open", "json": {"call": "share.open", "ref": 90, "args": {"text": "Join me", "url": "https://example.com/invite/7", "title": "Invite"}}},
   {"name": "secret.get", "json": {"call": "secret.get", "ref": 91, "args": {"service": "com.example.mail", "key": "token"}}},
-  {"name": "secret.set", "json": {"call": "secret.set", "ref": 92, "args": {"key": "token", "value": "s3cret"}}},
+  {"name": "secret.set", "json": {"call": "secret.set", "ref": 92, "args": {"key": "token", "value": "s3cret", "service": "com.example.mail"}}},
   {"name": "secret.delete", "json": {"call": "secret.delete", "ref": 93, "args": {"key": "token"}}},
   {"name": "back.intercept", "json": {"call": "back.intercept", "ref": 94, "args": {"on": true}}},
   {"name": "biometric.status", "json": {"call": "biometric.status", "ref": 95, "args": {}}},
