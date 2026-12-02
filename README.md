@@ -84,6 +84,7 @@ has `crate-type = ["staticlib", "cdylib", "rlib"]`.
 | Feature | Default | Effect |
 | --- | --- | --- |
 | `components-gpui-kit` | yes | Compiles in the `gpui-kit` native component set |
+| `components-gpui-bootstrap` | no | Compiles in the `gpui-bootstrap` set: Bootstrap 5's button, badge, alert, card, progress, spinner, close button and text styles as `bs-*` tags |
 | `geolocation` | no | `location.*` calls on phones. It adds the location permissions to every app built with it |
 | `playwright` | no | Serves the windows to Playwright clients when `GPUI_PLAYWRIGHT` is set (a port, such as `9333`). `GPUI_PLAYWRIGHT_ENDPOINT_FILE` names a file the endpoint is written to. For test builds only |
 

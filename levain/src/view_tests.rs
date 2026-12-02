@@ -592,3 +592,30 @@ fn text_and_inline_elements_flow_and_a_link_in_them_clicks(cx: &mut TestAppConte
     click(cx, 300., 5.);
     assert!(h.events().is_empty());
 }
+
+#[cfg(feature = "components-gpui-bootstrap")]
+#[gpui_kit::test]
+fn bootstrap_components_draw_and_a_button_clicks(cx: &mut TestAppContext) {
+    let h = harness();
+    let (_view, cx) = open(
+        cx,
+        &column(
+            r#"{"t": "bs-button", "a": {"variant": "success", "phx-click": "save", "class": "w-40 h-10"}, "c": ["Save"]},
+               {"t": "bs-badge", "a": {"pill": ""}, "c": ["New"]},
+               {"t": "bs-alert", "a": {"variant": "warning", "heading": "Careful"}, "c": ["Mind the step"]},
+               {"t": "bs-card", "a": {"title": "A card"}, "c": ["Inside"]},
+               {"t": "bs-progress", "a": {"value": "40", "aria-label": "Upload"}},
+               {"t": "bs-spinner", "a": {"small": ""}},
+               {"t": "bs-close-button", "a": {"aria-label": "Close"}},
+               {"t": "bs-heading", "a": {"level": "2"}, "c": ["Title"]},
+               {"t": "bs-lead", "c": ["Lead"]},
+               {"t": "bs-muted", "c": ["Quiet"]}"#,
+        ),
+    );
+    h.events();
+    click(cx, 20., 10.);
+    assert_eq!(
+        h.events(),
+        [json!({"type": "click", "window": 0, "event": "save", "values": {}})]
+    );
+}

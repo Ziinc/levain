@@ -378,7 +378,7 @@ impl Renderer<'_, '_> {
         let Some(component) = crate::components::find(tag) else {
             return gpui::Empty.into_any_element();
         };
-        let children = if component.children {
+        let rendered = if component.children {
             children
                 .iter()
                 .enumerate()
@@ -392,7 +392,8 @@ impl Renderer<'_, '_> {
             path,
             attrs,
             theme: self.theme,
-            children,
+            children: rendered,
+            text: text_of(children),
         };
         (component.render)(props, self.window, self.cx)
     }

@@ -208,6 +208,9 @@ fn launch<R: tauri::Runtime>(
 ) {
     // gpui-kit's components: text inputs and checkboxes.
     gpui_kit::init(cx);
+    // gpui-bootstrap's components read its theme.
+    #[cfg(feature = "components-gpui-bootstrap")]
+    gpui_bootstrap::init(cx);
     #[cfg(feature = "playwright")]
     playwright::start(cx);
     let bridge::Inbox { renders, calls } = inbox;

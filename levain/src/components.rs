@@ -15,6 +15,8 @@ use tauri_plugin_gpui::gpui::{self, AnyElement, Styled};
 
 use crate::style::{self, Theme, Variant};
 
+#[cfg(feature = "components-gpui-bootstrap")]
+mod gpui_bootstrap;
 #[cfg(feature = "components-gpui-kit")]
 mod gpui_kit;
 
@@ -48,6 +50,8 @@ pub struct Props<'a> {
     pub attrs: &'a BTreeMap<String, String>,
     pub theme: &'a Theme,
     pub children: Vec<AnyElement>,
+    /// Its children's text, for components labelled by a string.
+    pub text: String,
 }
 
 impl Props<'_> {
@@ -106,6 +110,8 @@ pub fn sets() -> &'static [Set] {
     &[
         #[cfg(feature = "components-gpui-kit")]
         gpui_kit::SET,
+        #[cfg(feature = "components-gpui-bootstrap")]
+        gpui_bootstrap::SET,
     ]
 }
 
@@ -376,6 +382,7 @@ mod tests {
             attrs: &attrs,
             theme: &theme,
             children: vec![],
+            text: String::new(),
         };
         assert!(props.flag("pill"));
         assert!(!props.flag("subtle"));

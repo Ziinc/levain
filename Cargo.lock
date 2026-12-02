@@ -2969,6 +2969,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-bootstrap"
+version = "0.1.0"
+source = "git+https://github.com/Ziinc/gpui-bootstrap?rev=d0fd269dc61b70210efe0dee3f7c2fc8a05e8c2d#d0fd269dc61b70210efe0dee3f7c2fc8a05e8c2d"
+dependencies = [
+ "gpui-kit",
+]
+
+[[package]]
 name = "gpui-component"
 version = "0.7.3"
 source = "git+https://github.com/Ziinc/gpui-kit?rev=7ea1125954e6701d849fd448aab08ab2ac63d07f#7ea1125954e6701d849fd448aab08ab2ac63d07f"
@@ -4913,6 +4921,7 @@ dependencies = [
  "base64 0.22.1",
  "flate2",
  "futures-lite",
+ "gpui-bootstrap",
  "gpui-kit",
  "gpui-playwright",
  "levain-abi",

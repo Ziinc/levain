@@ -14,6 +14,7 @@ description = "The shared native host of the Boulangerie libraries: GPUI on Taur
 default = ["components-gpui-kit"]
 # Native component sets (`components.rs`), one feature each.
 components-gpui-kit = []
+components-gpui-bootstrap = ["dep:gpui-bootstrap"]
 # `location.current` on phones. Off by default: the plugin declares the
 # location permissions, which every app built with it then asks for.
 geolocation = ["dep:tauri-plugin-geolocation"]
@@ -36,6 +37,8 @@ async-channel = "2"
 base64 = "0.22"
 # Text inputs and checkboxes, and the Root that observes them for Playwright.
 gpui-kit = { version = "=0.7.3", default-features = false, features = ["component", "assets"] }
+# Bootstrap 5's look on gpui-kit, for the `components-gpui-bootstrap` set.
+gpui-bootstrap = { git = "https://github.com/Ziinc/gpui-bootstrap", rev = "d0fd269dc61b70210efe0dee3f7c2fc8a05e8c2d", optional = true }
 gpui-playwright = { git = "https://github.com/Ziinc/gpui-playwright", rev = "14ec1fe92f2c9ca58607808abdc824d20fa1ca4d", optional = true }
 # gpui-kit's icon catalog. `debug-embed` embeds it in debug builds too:
 # without it they read the icons from the build machine's disk, which a

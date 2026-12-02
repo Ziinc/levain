@@ -50,6 +50,11 @@ jobs:
         shell: bash
       - run: cargo test --workspace
         shell: bash
+      # The opt-in component sets, which the default features leave out.
+      - run: cargo clippy -p levain --all-targets --features components-gpui-bootstrap -- -D warnings
+        shell: bash
+      - run: cargo test -p levain --lib --features components-gpui-bootstrap
+        shell: bash
 
   # Lint rules (ast-grep), spelling, unused dependencies and the dependency
   # policy. None of it compiles the workspace, so no system libraries.

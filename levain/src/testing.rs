@@ -19,6 +19,8 @@ pub fn frame(json: &str) -> Frame {
 /// Opens window `id`, 400x300 and empty, as `windows::open` mounts one.
 pub fn window(cx: &mut TestAppContext, id: u32) -> AnyWindowHandle {
     cx.update(gpui_kit::init);
+    #[cfg(feature = "components-gpui-bootstrap")]
+    cx.update(gpui_bootstrap::init);
     cx.update(|cx| {
         cx.open_window(
             WindowOptions {
