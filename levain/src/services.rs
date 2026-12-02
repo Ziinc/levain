@@ -131,6 +131,12 @@ const TRAY: &str = "levain";
 /// a `tray` event; its menu's items send `menu` events. Desktop only.
 pub fn tray<R: tauri::Runtime>(app: &tauri::AppHandle<R>, args: &Value) -> Result<Value, String> {
     let args: TrayArgs = serde_json::from_value(args.clone()).map_err(|e| e.to_string())?;
+    #[cfg(all(desktop, target_os = "linux"))]
+    if !tray_available() {
+        return Err(
+            "no system tray here: it needs libayatana-appindicator3 (or libappindicator3)".into(),
+        );
+    }
     #[cfg(desktop)]
     {
         let icon = match &args.icon {
@@ -166,6 +172,30 @@ pub fn tray<R: tauri::Runtime>(app: &tauri::AppHandle<R>, args: &Value) -> Resul
     #[cfg(mobile)]
     let _ = (app, args);
     Ok(Value::Null)
+}
+
+/// The libraries Tauri's Linux tray loads at runtime, panicking without one.
+#[cfg(any(test, all(desktop, target_os = "linux")))]
+const APPINDICATOR: &[&str] = &["libayatana-appindicator3.so.1", "libappindicator3.so.1"];
+
+/// Whether `loads` finds one of the tray's libraries.
+#[cfg(any(test, all(desktop, target_os = "linux")))]
+fn tray_available_with(loads: impl Fn(&str) -> bool) -> bool {
+    APPINDICATOR.iter().any(|name| loads(name))
+}
+
+/// Whether this Linux desktop can show a tray, so `tray.set` fails instead
+/// of the host panicking.
+#[cfg(all(desktop, target_os = "linux"))]
+fn tray_available() -> bool {
+    tray_available_with(|name| {
+        let name = std::ffi::CString::new(name).expect("no NUL in a library name");
+        // SAFETY: a valid C string; the handle, if any, is closed at once.
+        unsafe {
+            let handle = libc::dlopen(name.as_ptr(), libc::RTLD_LAZY);
+            !handle.is_null() && libc::dlclose(handle) == 0
+        }
+    })
 }
 
 /// `tray.remove`.
@@ -281,6 +311,16 @@ pub(crate) fn args_error(call: &str, args: &Value) -> Option<String> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_tray_on_linux_needs_appindicator() {
+        assert!(!tray_available_with(|_| false));
+        assert!(tray_available_with(|name| name == "libappindicator3.so.1"));
+        assert!(tray_available_with(
+            |name| name == "libayatana-appindicator3.so.1"
+        ));
+        assert!(!tray_available_with(|name| name == "libappindicator3.so"));
+    }
 
     #[test]
     fn arguments_are_checked_before_anything_runs() {

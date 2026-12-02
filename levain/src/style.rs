@@ -10,6 +10,28 @@ use std::sync::Mutex;
 
 use tauri_plugin_gpui::gpui::{FontWeight, Hsla, Rgba, Styled, px, relative, rgb};
 
+/// The platform's own monospace and UI fonts: GPUI panics on a family it
+/// cannot resolve, and on Android tauri-plugin-gpui loads only Roboto, Droid
+/// Sans Mono, Cutive Mono and emoji.
+pub const MONO: &str = if cfg!(target_os = "android") {
+    "Droid Sans Mono"
+} else if cfg!(any(target_os = "macos", target_os = "ios")) {
+    "Menlo"
+} else if cfg!(target_os = "windows") {
+    "Consolas"
+} else {
+    "DejaVu Sans Mono"
+};
+pub const SANS: &str = if cfg!(target_os = "android") {
+    "Roboto"
+} else if cfg!(any(target_os = "macos", target_os = "ios")) {
+    "Helvetica Neue"
+} else if cfg!(target_os = "windows") {
+    "Segoe UI"
+} else {
+    "DejaVu Sans"
+};
+
 /// Theme tokens sent by the app, by name.
 pub type Theme = HashMap<String, String>;
 
@@ -62,7 +84,18 @@ fn apply_one<S: Styled>(s: S, class: &str, theme: &Theme) -> S {
         "items-stretch" => s.items_stretch(),
         "text-right" => s.text_right(),
         "text-center" => s.text_center(),
-        "font-mono" => s.font_family("monospace"),
+        "font-mono" => s.font_family(MONO),
+        "font-sans" => s.font_family(SANS),
+        // GPUI antialiases and draws solid borders anyway; transitions are
+        // `animate-*` attributes here.
+        "antialiased"
+        | "subpixel-antialiased"
+        | "border-solid"
+        | "transition"
+        | "transition-all"
+        | "transition-colors"
+        | "transition-opacity"
+        | "transition-transform" => s,
         "border-2" => s.border_2(),
         "border-l-2" => s.border_l_2(),
         "border-l-4" => s.border_l_4(),
@@ -130,6 +163,45 @@ fn apply_parametric<S: Styled>(s: S, class: &str, theme: &Theme) -> S {
         Ok(s) => return s,
         Err(s) => s,
     };
+    if class.starts_with("duration-") || class.starts_with("ease-") {
+        return s;
+    }
+    if let Some(width) = class.strip_prefix("max-w-").and_then(named_width) {
+        return s.max_w(px(width));
+    }
+    if let Some(rest) = class.strip_prefix("leading-") {
+        let ratio = match rest {
+            "none" => Some(1.),
+            "tight" => Some(1.25),
+            "snug" => Some(1.375),
+            "normal" => Some(1.5),
+            "relaxed" => Some(1.625),
+            "loose" => Some(2.),
+            _ => None,
+        };
+        if let Some(ratio) = ratio {
+            return s.line_height(relative(ratio));
+        }
+        if let Some(len) = spacing(rest) {
+            return s.line_height(px(len));
+        }
+    }
+    // `text-[0.9em]`, `text-[1.25rem]`, `text-[14px]`: an em is taken as a rem.
+    if let Some(size) = class
+        .strip_prefix("text-[")
+        .and_then(|v| v.strip_suffix(']'))
+    {
+        if let Some(n) = size
+            .strip_suffix("rem")
+            .or_else(|| size.strip_suffix("em"))
+            .and_then(|n| n.parse::<f32>().ok())
+        {
+            return s.text_size(tauri_plugin_gpui::gpui::rems(n));
+        }
+        if let Some(n) = size.strip_suffix("px").and_then(|n| n.parse::<f32>().ok()) {
+            return s.text_size(px(n));
+        }
+    }
     // Percentages of the parent: `w-[40%]`, `h-[75%]`.
     for (name, horizontal) in [("w-[", true), ("h-[", false)] {
         if let Some(fraction) = class
@@ -230,6 +302,27 @@ fn generated<S: Styled>(mut s: S, class: &str) -> S {
     }
 }
 
+/// Tailwind's named container widths (`max-w-3xl`) in pixels.
+fn named_width(name: &str) -> Option<f32> {
+    let rem = match name {
+        "3xs" => 16.,
+        "2xs" => 18.,
+        "xs" => 20.,
+        "sm" => 24.,
+        "md" => 28.,
+        "lg" => 32.,
+        "xl" => 36.,
+        "2xl" => 42.,
+        "3xl" => 48.,
+        "4xl" => 56.,
+        "5xl" => 64.,
+        "6xl" => 72.,
+        "7xl" => 80.,
+        _ => return None,
+    };
+    Some(rem * 16.)
+}
+
 /// Tailwind's spacing scale in pixels: `4` is 16px, `px` is 1px, and
 /// `[13px]` is exactly that.
 fn spacing(value: &str) -> Option<f32> {
@@ -243,8 +336,12 @@ fn spacing(value: &str) -> Option<f32> {
 }
 
 pub fn color(value: &str, theme: &Theme) -> Option<Hsla> {
+    // `/50` is a percentage; `/[.06]` a fraction.
     let (value, alpha) = match value.rsplit_once('/') {
-        Some((value, alpha)) => (value, alpha.parse::<f32>().ok()? / 100.),
+        Some((value, alpha)) => match alpha.strip_prefix('[').and_then(|a| a.strip_suffix(']')) {
+            Some(fraction) => (value, fraction.parse::<f32>().ok()?),
+            None => (value, alpha.parse::<f32>().ok()? / 100.),
+        },
         None => (value, 1.),
     };
     let rgba = match value {
@@ -256,13 +353,14 @@ pub fn color(value: &str, theme: &Theme) -> Option<Hsla> {
             b: 0.,
             a: 0.,
         },
-        _ => {
-            let hex = match value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
-                Some(hex) => hex,
-                None => theme.get(value)?.as_str(),
-            };
-            hex_color(hex)?
-        }
+        _ => match value.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
+            Some(hex) => hex_color(hex)?,
+            // A theme token, else Tailwind's palette.
+            None => match theme.get(value) {
+                Some(hex) => hex_color(hex)?,
+                None => rgb(crate::palette::tailwind(value)?),
+            },
+        },
     };
     Some(Hsla::from(rgba).opacity(alpha))
 }
@@ -402,6 +500,74 @@ mod tests {
                 [class].into_iter(),
                 &Theme::new(),
             );
+            assert!(!reported(class), "{class} reported as unsupported");
+        }
+    }
+
+    // GPUI panics on a family it can't resolve: font-mono and font-sans name
+    // fonts each platform has (Android: the ones tauri-plugin-gpui loads).
+    #[test]
+    fn font_families_are_the_platforms_own() {
+        let theme = Theme::new();
+        let family = |class: &str| styled(class, &theme).text.font_family;
+        assert_eq!(family("font-mono").as_deref(), Some(MONO));
+        assert_eq!(family("font-sans").as_deref(), Some(SANS));
+        assert_ne!(MONO, "monospace");
+    }
+
+    #[test]
+    fn tailwind_palette_colors_and_bracketed_alpha() {
+        let theme = Theme::new();
+        assert_eq!(color("zinc-50", &theme), Some(Hsla::from(rgb(0xfafafa))));
+        assert_eq!(color("blue-600", &theme), Some(Hsla::from(rgb(0x2563eb))));
+        assert_eq!(color("rose-950", &theme), Some(Hsla::from(rgb(0x4c0519))));
+        assert_eq!(color("zinc-1000", &theme), None);
+        let alpha = color("black/[.06]", &theme).map(|c| c.a).unwrap();
+        assert!((alpha - 0.06).abs() < 1e-6, "{alpha}");
+        // A theme token wins over the palette.
+        let themed = Theme::from([("red-500".into(), "#000000".into())]);
+        assert_eq!(color("red-500", &themed), Some(Hsla::from(rgb(0x000000))));
+    }
+
+    #[test]
+    fn named_max_widths_line_heights_and_bracketed_text_sizes() {
+        use gpui::Styled as _;
+        let theme = Theme::new();
+        let expect = |f: fn(gpui::Div) -> gpui::Div| f(gpui::div()).style().clone();
+        assert_eq!(styled("max-w-3xl", &theme), expect(|d| d.max_w(px(768.))));
+        assert_eq!(styled("max-w-xs", &theme), expect(|d| d.max_w(px(320.))));
+        assert_eq!(
+            styled("leading-8", &theme),
+            expect(|d| d.line_height(px(32.)))
+        );
+        assert_eq!(
+            styled("leading-tight", &theme),
+            expect(|d| d.line_height(relative(1.25)))
+        );
+        assert_eq!(
+            styled("text-[0.9em]", &theme),
+            expect(|d| d.text_size(gpui::rems(0.9)))
+        );
+        assert_eq!(
+            styled("text-[14px]", &theme),
+            expect(|d| d.text_size(px(14.)))
+        );
+    }
+
+    // Classes for what GPUI does anyway (antialiasing, solid borders) or
+    // does another way (transitions: `animate-*`) are accepted silently.
+    #[test]
+    fn classes_with_nothing_to_do_are_not_reported() {
+        for class in [
+            "antialiased",
+            "subpixel-antialiased",
+            "border-solid",
+            "transition-colors",
+            "transition",
+            "duration-200",
+            "ease-in-out",
+        ] {
+            apply(gpui::div(), [class].into_iter(), &Theme::new());
             assert!(!reported(class), "{class} reported as unsupported");
         }
     }

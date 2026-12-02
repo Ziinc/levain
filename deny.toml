@@ -8,7 +8,15 @@ all-features = true
 # Flag only unmaintained crates the workspace depends on directly; transitive
 # ones are the upstream crate's call.
 unmaintained = "workspace"
-ignore = []
+# tauri-bundler (levain-pack) always links rpm, whose pgp does RPM signing.
+# levain-pack signs nothing, so this code never runs. Drop these once
+# tauri-bundler's rpm moves past pgp 0.20.
+ignore = [
+  { id = "RUSTSEC-2023-0071", reason = "rsa: pgp's RPM signing, never run by levain-pack" },
+  { id = "RUSTSEC-2025-0144", reason = "ml-dsa: pgp's RPM signing, never run by levain-pack" },
+  { id = "RUSTSEC-2026-0387", reason = "crypto-bigint: pgp's RPM signing, never run by levain-pack" },
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek: pgp's RPM signing, never run by levain-pack" },
+]
 
 [licenses]
 # Every crate under a dual license must offer at least one of these.
@@ -19,12 +27,16 @@ allow = [
   "BSD-2-Clause",
   "BSD-3-Clause",
   "BSL-1.0",
+  # libbz2-rs-sys (zip, under tauri-bundler): bzip2's own BSD-style licence.
+  "bzip2-1.0.6",
   "CC0-1.0",
   "CDLA-Permissive-2.0",
   "ISC",
   "MIT",
   "MIT-0",
   "MPL-2.0",
+  # rav1e (AVIF, under image via gpui-pre): MIT/Apache plus LLVM's NCSA.
+  "NCSA",
   "Unicode-3.0",
   "Unlicense",
   "Zlib",
@@ -46,6 +58,7 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-git = [
+  "https://github.com/Ziinc/gpui-bootstrap",
   "https://github.com/Ziinc/gpui-kit",
   "https://github.com/Ziinc/gpui-playwright",
   "https://github.com/ziinc/tauri-gpui",

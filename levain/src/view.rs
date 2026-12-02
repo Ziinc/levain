@@ -213,11 +213,16 @@ impl Renderer<'_, '_> {
         } else {
             base
         };
-        let mut rendered: Vec<AnyElement> = children
-            .iter()
-            .enumerate()
-            .map(|(i, child)| self.render(child, &format!("{path}.{i}")))
-            .collect();
+        // Text with inline elements in it flows as one paragraph (`flow.rs`);
+        // otherwise each child is its own box.
+        let mut rendered: Vec<AnyElement> = match crate::flow::flow(children) {
+            Some(flow) => vec![flowed(&flow, theme, window, path)],
+            None => children
+                .iter()
+                .enumerate()
+                .map(|(i, child)| self.render(child, &format!("{path}.{i}")))
+                .collect(),
+        };
         // An `<img>` is its box (the classes size it) filled by the picture.
         if tag == "img"
             && let Some(source) = attrs.get("src").and_then(|src| image_src(src))
@@ -373,7 +378,7 @@ impl Renderer<'_, '_> {
         let Some(component) = crate::components::find(tag) else {
             return gpui::Empty.into_any_element();
         };
-        let children = if component.children {
+        let rendered = if component.children {
             children
                 .iter()
                 .enumerate()
@@ -387,7 +392,8 @@ impl Renderer<'_, '_> {
             path,
             attrs,
             theme: self.theme,
-            children,
+            children: rendered,
+            text: text_of(children),
         };
         (component.render)(props, self.window, self.cx)
     }
@@ -693,6 +699,36 @@ fn render_icon(attrs: &BTreeMap<String, String>, theme: &Theme, id: &str) -> Any
             .then(|| (SharedString::from(id.to_owned()), duration_of(attrs))),
     })
     .into_any_element()
+}
+
+/// A paragraph of text and inline elements: one wrapping text, each inline
+/// element a styled run, and those with `phx-click` clickable.
+fn flowed(flow: &crate::flow::Flow, theme: &Theme, window: u32, path: &str) -> AnyElement {
+    let (styles, clicks) = crate::flow::segments(flow, theme);
+    let text = SharedString::from(flow.text.clone());
+    let styled = gpui::StyledText::new(text.clone()).with_highlights(styles);
+    let element = if clicks.is_empty() {
+        styled.into_any_element()
+    } else {
+        let handlers: Vec<_> = clicks
+            .iter()
+            .map(|(_, run)| click_handler(window, flow.runs[*run].attrs))
+            .collect();
+        let ranges = clicks.iter().map(|(range, _)| range.clone()).collect();
+        gpui::InteractiveText::new(SharedString::from(format!("{path}.flow")), styled)
+            .on_click(ranges, move |index, window, cx| {
+                if let Some(Some(handler)) = handlers.get(index) {
+                    handler(&gpui::ClickEvent::default(), window, cx);
+                }
+            })
+            .into_any_element()
+    };
+    #[cfg(feature = "playwright")]
+    let element = {
+        use gpui_kit::base::TestTextExt;
+        element.test_text(text).into_any_element()
+    };
+    element
 }
 
 /// Where an `<img>`'s `src` points: a file (a path or `file://` URL), a web
