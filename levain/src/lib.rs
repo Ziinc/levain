@@ -21,6 +21,7 @@ mod list;
 #[cfg(any(mobile, test))]
 pub mod mobile;
 mod paint;
+mod palette;
 mod patch;
 mod pick;
 mod platform;
