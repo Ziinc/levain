@@ -1,0 +1,295 @@
+{
+  "version": 2,
+  "set": "gpui-bootstrap",
+  "gpui": "0.3.9",
+  "gpui_kit": "0.7.3",
+  "components": [
+    {
+      "tag": "bs-button",
+      "doc": "A Bootstrap button (`.btn`), labelled by its text.",
+      "children": true,
+      "attrs": [
+        {
+          "name": "variant",
+          "required": false,
+          "doc": "Its Bootstrap colour. Primary unless set.",
+          "values": [
+            "primary",
+            "secondary",
+            "success",
+            "info",
+            "warning",
+            "danger",
+            "light",
+            "dark"
+          ],
+          "type": "enum"
+        },
+        {
+          "name": "outline",
+          "required": false,
+          "doc": "`.btn-outline-*`: a border without a fill.",
+          "type": "boolean"
+        },
+        {
+          "name": "size",
+          "required": false,
+          "doc": "`.btn-sm` or `.btn-lg`.",
+          "values": [
+            "small",
+            "large"
+          ],
+          "type": "enum"
+        },
+        {
+          "name": "disabled",
+          "required": false,
+          "doc": "Greyed out; clicks do nothing.",
+          "type": "boolean"
+        },
+        {
+          "name": "class",
+          "required": false,
+          "doc": "Layout and style classes, as on a `<div>`.",
+          "type": "string"
+        }
+      ],
+      "events": [
+        "click"
+      ]
+    },
+    {
+      "tag": "bs-close-button",
+      "doc": "Bootstrap's close button (`.btn-close`), named by its `aria-label`.",
+      "children": false,
+      "attrs": [
+        {
+          "name": "white",
+          "required": false,
+          "doc": "`.btn-close-white`, for dark backgrounds.",
+          "type": "boolean"
+        },
+        {
+          "name": "disabled",
+          "required": false,
+          "doc": "Greyed out; clicks do nothing.",
+          "type": "boolean"
+        }
+      ],
+      "events": [
+        "click"
+      ]
+    },
+    {
+      "tag": "bs-badge",
+      "doc": "A small label (`.badge`), its text the badge's.",
+      "children": true,
+      "attrs": [
+        {
+          "name": "variant",
+          "required": false,
+          "doc": "Its Bootstrap colour. Primary unless set.",
+          "values": [
+            "primary",
+            "secondary",
+            "success",
+            "info",
+            "warning",
+            "danger",
+            "light",
+            "dark"
+          ],
+          "type": "enum"
+        },
+        {
+          "name": "pill",
+          "required": false,
+          "doc": "`.rounded-pill`: fully rounded ends.",
+          "type": "boolean"
+        },
+        {
+          "name": "class",
+          "required": false,
+          "doc": "Layout and style classes, as on a `<div>`.",
+          "type": "string"
+        }
+      ],
+      "events": []
+    },
+    {
+      "tag": "bs-alert",
+      "doc": "A message box (`.alert`) holding its children.",
+      "children": true,
+      "attrs": [
+        {
+          "name": "variant",
+          "required": false,
+          "doc": "Its Bootstrap colour. Primary unless set.",
+          "values": [
+            "primary",
+            "secondary",
+            "success",
+            "info",
+            "warning",
+            "danger",
+            "light",
+            "dark"
+          ],
+          "type": "enum"
+        },
+        {
+          "name": "heading",
+          "required": false,
+          "doc": "`.alert-heading`, above the children.",
+          "type": "string"
+        },
+        {
+          "name": "class",
+          "required": false,
+          "doc": "Layout and style classes, as on a `<div>`.",
+          "type": "string"
+        }
+      ],
+      "events": []
+    },
+    {
+      "tag": "bs-card",
+      "doc": "A card (`.card`) holding its children.",
+      "children": true,
+      "attrs": [
+        {
+          "name": "title",
+          "required": false,
+          "doc": "`.card-title`.",
+          "type": "string"
+        },
+        {
+          "name": "subtitle",
+          "required": false,
+          "doc": "`.card-subtitle`.",
+          "type": "string"
+        },
+        {
+          "name": "class",
+          "required": false,
+          "doc": "Layout and style classes, as on a `<div>`.",
+          "type": "string"
+        }
+      ],
+      "events": []
+    },
+    {
+      "tag": "bs-progress",
+      "doc": "A progress bar (`.progress`), named by its `aria-label`.",
+      "children": false,
+      "attrs": [
+        {
+          "name": "value",
+          "required": false,
+          "doc": "How far along, 0 to 100.",
+          "type": "number"
+        },
+        {
+          "name": "variant",
+          "required": false,
+          "doc": "Its Bootstrap colour. Primary unless set.",
+          "values": [
+            "primary",
+            "secondary",
+            "success",
+            "info",
+            "warning",
+            "danger",
+            "light",
+            "dark"
+          ],
+          "type": "enum"
+        },
+        {
+          "name": "label",
+          "required": false,
+          "doc": "Text on the bar.",
+          "type": "string"
+        },
+        {
+          "name": "class",
+          "required": false,
+          "doc": "Layout and style classes, as on a `<div>`.",
+          "type": "string"
+        }
+      ],
+      "events": []
+    },
+    {
+      "tag": "bs-spinner",
+      "doc": "A loading spinner (`.spinner-border`, or `.spinner-grow` with `grow`).",
+      "children": false,
+      "attrs": [
+        {
+          "name": "variant",
+          "required": false,
+          "doc": "Its Bootstrap colour. Primary unless set.",
+          "values": [
+            "primary",
+            "secondary",
+            "success",
+            "info",
+            "warning",
+            "danger",
+            "light",
+            "dark"
+          ],
+          "type": "enum"
+        },
+        {
+          "name": "grow",
+          "required": false,
+          "doc": "A growing dot instead of a spinning ring.",
+          "type": "boolean"
+        },
+        {
+          "name": "small",
+          "required": false,
+          "doc": "`.spinner-border-sm`.",
+          "type": "boolean"
+        },
+        {
+          "name": "class",
+          "required": false,
+          "doc": "Layout and style classes, as on a `<div>`.",
+          "type": "string"
+        }
+      ],
+      "events": []
+    },
+    {
+      "tag": "bs-heading",
+      "doc": "A Bootstrap heading (`h1`–`h6`), its text the heading's.",
+      "children": true,
+      "attrs": [
+        {
+          "name": "level",
+          "required": false,
+          "doc": "1 to 6; 1 unless set.",
+          "type": "number"
+        }
+      ],
+      "events": []
+    },
+    {
+      "tag": "bs-lead",
+      "doc": "A lead paragraph (`.lead`), its text the paragraph's.",
+      "children": true,
+      "attrs": [],
+      "events": []
+    },
+    {
+      "tag": "bs-muted",
+      "doc": "Secondary text (`.text-body-secondary`).",
+      "children": true,
+      "attrs": [],
+      "events": []
+    }
+  ],
+  "hash": "af5e437faabb1aa2"
+}

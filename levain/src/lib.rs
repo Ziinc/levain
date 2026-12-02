@@ -14,6 +14,7 @@ mod device;
 mod dialogs;
 pub mod events;
 mod extras;
+mod flow;
 mod keymap;
 mod lifecycle;
 mod list;
@@ -21,6 +22,7 @@ mod list;
 #[cfg(any(mobile, test))]
 pub mod mobile;
 mod paint;
+mod palette;
 mod patch;
 mod pick;
 mod platform;
@@ -206,6 +208,9 @@ fn launch<R: tauri::Runtime>(
 ) {
     // gpui-kit's components: text inputs and checkboxes.
     gpui_kit::init(cx);
+    // gpui-bootstrap's components read its theme.
+    #[cfg(feature = "components-gpui-bootstrap")]
+    gpui_bootstrap::init(cx);
     #[cfg(feature = "playwright")]
     playwright::start(cx);
     let bridge::Inbox { renders, calls } = inbox;

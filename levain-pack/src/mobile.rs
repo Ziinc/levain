@@ -212,7 +212,7 @@ pub fn find_ext(dir: &Path, ext: &str) -> Option<PathBuf> {
         .find_map(|p| find_ext(p, ext))
 }
 
-fn copy_all(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn copy_all(from: &Path, to: &Path) -> Result<(), String> {
     if to.is_dir() {
         std::fs::remove_dir_all(to).map_err(|e| e.to_string())?;
     } else {
