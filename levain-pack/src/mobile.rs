@@ -60,6 +60,63 @@ pub fn patch_xcodegen(yml: &str, ldflags: &str) -> Result<String, String> {
     Ok(yml.replacen(at, &format!("{at}{flags}"), 1))
 }
 
+/// Declares Android permissions the app's own code needs (plugins declare
+/// theirs): a `<uses-permission>` each, before `<application`, once.
+pub fn patch_manifest(xml: &str, permissions: &[String]) -> Result<String, String> {
+    let at = xml
+        .find("<application")
+        .ok_or("AndroidManifest.xml has no <application>")?;
+    let mut lines = String::new();
+    for permission in permissions {
+        if !permission
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+        {
+            return Err(format!("not an Android permission name: {permission}"));
+        }
+        let tag = format!("<uses-permission android:name=\"{permission}\" />");
+        if !xml.contains(&tag) && !lines.contains(&tag) {
+            lines.push_str(&format!("    {tag}\n"));
+        }
+    }
+    let mut out = xml.to_owned();
+    // At the start of the `<application` line, keeping its indentation.
+    let line_start = xml[..at].rfind('\n').map_or(0, |i| i + 1);
+    out.insert_str(line_start, &lines);
+    Ok(out)
+}
+
+/// iOS Info.plist entries, such as the usage descriptions iOS shows when an
+/// app first asks for the camera (`NSCameraUsageDescription`), merged into
+/// `existing` (the host project's own `Info.ios.plist`, which Tauri merges
+/// into the app's) or a new plist.
+pub fn merge_info_plist(existing: Option<&str>, entries: &[(String, String)]) -> Result<String, String> {
+    const EMPTY: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n</dict>\n</plist>\n";
+    let base = existing.unwrap_or(EMPTY);
+    let at = base
+        .rfind("</dict>")
+        .ok_or("Info.ios.plist has no top-level <dict>")?;
+    let escape = |s: &str| {
+        s.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
+    let mut added = String::new();
+    for (key, value) in entries {
+        if !key.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(format!("not an Info.plist key: {key}"));
+        }
+        if base.contains(&format!("<key>{key}</key>")) {
+            return Err(format!("Info.ios.plist already sets {key}"));
+        }
+        added.push_str(&format!(
+            "\t<key>{key}</key>\n\t<string>{}</string>\n",
+            escape(value)
+        ));
+    }
+    Ok(format!("{}{added}{}", &base[..at], &base[at..]))
+}
+
 /// The mobile platforms the Tauri CLI generates projects for.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Platform {
@@ -99,6 +156,10 @@ pub struct Init {
     pub signing_env: Option<String>,
     /// iOS: extra linker flags for the app.
     pub ldflags: Option<String>,
+    /// Android: permissions the app's own code uses.
+    pub android_permissions: Vec<String>,
+    /// iOS: Info.plist strings, such as usage descriptions.
+    pub ios_info: Vec<(String, String)>,
 }
 
 /// Generates the platform's project afresh in `project` and patches it.
@@ -117,6 +178,12 @@ pub fn init(
     )?;
     let generated = platform.gen_dir(project);
     let _ = std::fs::remove_dir_all(&generated);
+    if platform == Platform::Ios && !options.ios_info.is_empty() {
+        // Tauri merges this file, beside its config, into the app's Info.plist.
+        let path = project.join("Info.ios.plist");
+        let existing = std::fs::read_to_string(&path).ok();
+        write(&path, &merge_info_plist(existing.as_deref(), &options.ios_info)?)?;
+    }
     crate::cmd(project, "npm", &init_args(platform, config), env)?;
     match platform {
         Platform::Android => {
@@ -125,6 +192,14 @@ pub fn init(
             write(
                 &path,
                 &patch_gradle(&gradle, options.signing_env.as_deref())?,
+            )?;
+            if options.android_permissions.is_empty() {
+                return Ok(());
+            }
+            let manifest = generated.join("app/src/main/AndroidManifest.xml");
+            write(
+                &manifest,
+                &patch_manifest(&read(&manifest)?, &options.android_permissions)?,
             )
         }
         Platform::Ios => {
@@ -272,6 +347,41 @@ mod tests {
         assert!(out.contains(
             "getByName(\"release\") {\n            signingConfig = signingConfigs.getByName(\"release\")\n            isMinifyEnabled"
         ));
+    }
+
+    const MANIFEST: &str = "<manifest>\n    <uses-permission android:name=\"android.permission.INTERNET\" />\n    <application android:label=\"x\">\n    </application>\n</manifest>\n";
+
+    #[test]
+    fn manifest_gets_each_new_permission_once() {
+        let perms = [
+            "android.permission.CAMERA".to_owned(),
+            "android.permission.INTERNET".to_owned(),
+            "android.permission.CAMERA".to_owned(),
+        ];
+        let out = patch_manifest(MANIFEST, &perms).unwrap();
+        assert_eq!(out.matches("android.permission.CAMERA").count(), 1);
+        assert_eq!(out.matches("android.permission.INTERNET").count(), 1);
+        assert!(out.contains("CAMERA\" />\n    <application"));
+        assert_eq!(patch_manifest(MANIFEST, &[]).unwrap(), MANIFEST);
+        assert!(patch_manifest(MANIFEST, &["a\" evil=\"".to_owned()]).is_err());
+        assert!(patch_manifest("<manifest/>", &[]).is_err());
+    }
+
+    #[test]
+    fn info_plist_entries_are_added_escaped_and_never_twice() {
+        let entries = [(
+            "NSCameraUsageDescription".to_owned(),
+            "Scan <codes> & tickets".to_owned(),
+        )];
+        let out = merge_info_plist(None, &entries).unwrap();
+        assert!(out.contains("<key>NSCameraUsageDescription</key>\n\t<string>Scan &lt;codes&gt; &amp; tickets</string>\n</dict>"));
+        assert!(out.starts_with("<?xml"));
+        // Into the host's own file.
+        let own = "<plist><dict>\n\t<key>UIStatusBarStyle</key><string>x</string>\n</dict></plist>";
+        let merged = merge_info_plist(Some(own), &entries).unwrap();
+        assert!(merged.contains("UIStatusBarStyle") && merged.contains("NSCameraUsageDescription"));
+        assert!(merge_info_plist(Some(&merged), &entries).is_err());
+        assert!(merge_info_plist(None, &[("Bad Key".into(), "x".into())]).is_err());
     }
 
     #[test]

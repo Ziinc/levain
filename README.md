@@ -351,7 +351,7 @@ A binary that knows nothing about the language. Language packages call it.
 | `install <host> <dest>` | Copies the host to `dest`, executable |
 | `bundle --project <dir> --host <exe> --host-name <name> --name <app> --version <v> --identifier <id> --bundles <a,b> --target-dir <dir> --out <dir> [--resource <from>=<to>]... [--config <extra>]` | Desktop bundles (deb, AppImage, dmg, msi, ...) with the Tauri bundler around a built host |
 | `ios-crate --host-crate <name> --host-lib <lib name> --host-path <dir> --out <dir> [--feature <f>]... [--default-feature <f>]... [--name <crate>] [--product-name <n>] [--version <v>] [--identifier <id>]` | Writes the iOS wrapper crate: a `staticlib` re-exporting the host's `run`. Every host needs one beside it |
-| `init <android\|ios> --project <dir> --config <json> [--signing-env <PREFIX>] [--ldflags <flags>] [--env K=V]...` | Generates the Tauri mobile project, patched for levain |
+| `init <android\|ios> --project <dir> --config <json> [--signing-env <PREFIX>] [--ldflags <flags>] [--android-permission <name>]... [--ios-info <Key>=<text>]... [--env K=V]...` | Generates the Tauri mobile project, patched for levain. `--android-permission` declares a permission the app's own code needs (plugins declare theirs); `--ios-info` adds an Info.plist string, such as `NSCameraUsageDescription=Scans tickets`, through the host project's `Info.ios.plist` |
 | `build <android\|ios> --project <dir> --config <json> [--product <ext>=<path>]... [--env K=V]... [-- <tauri args>]` | Builds it and copies each output with extension `<ext>` (such as `apk`) to its path |
 
 Unknown options are an error. Tagged releases attach `levain-pack` binaries

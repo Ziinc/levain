@@ -339,6 +339,28 @@ echo noise > "$dir/notes.txt""#;
     }
 
     #[test]
+    fn init_ios_writes_the_apps_info_plist_strings() {
+        let s = Setup::new();
+        let (project, config) = (s.project.display().to_string(), s.config());
+        let output = s.run(&[
+            "init",
+            "ios",
+            "--project",
+            &project,
+            "--config",
+            &config,
+            "--ios-info",
+            "NSCameraUsageDescription=Scans tickets",
+        ]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        let plist = std::fs::read_to_string(s.project.join("Info.ios.plist")).unwrap();
+        assert!(
+            plist.contains("<key>NSCameraUsageDescription</key>\n\t<string>Scans tickets</string>"),
+            "{plist}"
+        );
+    }
+
+    #[test]
     fn init_android_generates_the_project_and_signs_release_builds() {
         let s = Setup::new();
         let (project, config) = (s.project.display().to_string(), s.config());
