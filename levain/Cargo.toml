@@ -80,6 +80,8 @@ tauri-plugin-updater = "2"
 [target.'cfg(target_os = "linux")'.dependencies]
 ashpd = { version = "0.13", default-features = false, features = ["async-io", "settings"] }
 futures-lite = "2"
+# dlopen, to check the tray's library loads before Tauri panics without it.
+libc = "0.2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.15"
