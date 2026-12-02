@@ -430,10 +430,13 @@ impl Renderer<'_, '_> {
 
     /// A native text input (gpui-kit's), whose state lives in the root
     /// between frames. Typed text stands until the app renders a different
-    /// `value`, as in a browser.
+    /// `value`, as in a browser, or a new `data-rev`: an app that sets the
+    /// text again to what it rendered before (clearing it after a submit)
+    /// says so with one.
     fn input(&mut self, attrs: &BTreeMap<String, String>, path: &str) -> AnyElement {
         self.seen.insert(path.to_owned());
         let value = attrs.get("value").cloned().unwrap_or_default();
+        let rev = attrs.get("data-rev").cloned();
         let placeholder = attrs.get("placeholder").cloned().unwrap_or_default();
         let (window, cx) = (&mut *self.window, &mut *self.cx);
 
@@ -452,6 +455,7 @@ impl Renderer<'_, '_> {
             InputSlot {
                 state,
                 rendered: value.clone(),
+                rev: rev.clone(),
                 placeholder: placeholder.clone(),
                 echo: true,
                 name: None,
@@ -461,8 +465,9 @@ impl Renderer<'_, '_> {
             }
         });
 
-        if slot.rendered != value {
+        if slot.rendered != value || slot.rev != rev {
             slot.rendered = value.clone();
+            slot.rev = rev;
             if slot.state.read(cx).value() != value.as_str() {
                 slot.echo = true;
                 slot.state
@@ -954,6 +959,8 @@ struct InputSlot {
     state: Entity<InputState>,
     /// The `value` the app last rendered.
     rendered: String,
+    /// The `data-rev` the app last rendered.
+    rev: Option<String>,
     placeholder: String,
     /// Set when the host changed the text, so that change is not sent back.
     echo: bool,

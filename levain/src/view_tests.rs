@@ -240,6 +240,39 @@ fn inputs_outside_a_form_send_their_own_change(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_new_rev_retakes_the_apps_value_even_when_it_is_unchanged(cx: &mut TestAppContext) {
+    let h = harness();
+    let input = |rev: &str| {
+        column(&format!(
+            r#"{{"t": "div", "a": {{"class": "w-40 h-10"}}, "c": [{{"t": "input", "a": {{"value": "",
+                "phx-change": "typed"{rev}}}}}]}}"#
+        ))
+    };
+    let (view, cx) = open(cx, &input(""));
+    focus_input(&view, "root.0.0", cx);
+    type_text(cx, "milk");
+    h.events();
+    let text = |cx: &mut VisualTestContext| {
+        view.read_with(cx, |root, cx| {
+            root.inputs["root.0.0"].state.read(cx).value().to_string()
+        })
+    };
+    // The same value: typing stands.
+    show(&view, cx, &input(""));
+    assert_eq!(text(cx), "milk");
+    // The app set its text again (cleared it after a submit, say): a new
+    // `data-rev` says so, though the value is what it rendered before.
+    show(&view, cx, &input(r#", "data-rev": "1""#));
+    assert_eq!(text(cx), "");
+    assert!(h.events().is_empty());
+    // The same rev again: typing stands.
+    type_text(cx, "eggs");
+    h.events();
+    show(&view, cx, &input(r#", "data-rev": "1""#));
+    assert_eq!(text(cx), "eggs");
+}
+
+#[gpui_kit::test]
 fn a_picker_sends_the_chosen_path(cx: &mut TestAppContext) {
     let h = harness();
     let (_view, cx) = open(
