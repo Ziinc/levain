@@ -27,6 +27,8 @@ allow = [
   "MIT",
   "MIT-0",
   "MPL-2.0",
+  # rav1e (AVIF, under image via gpui-pre): MIT/Apache plus LLVM's NCSA.
+  "NCSA",
   "Unicode-3.0",
   "Unlicense",
   "Zlib",
