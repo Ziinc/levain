@@ -569,3 +569,26 @@ fn patches_change_what_is_shown_and_resync_when_they_do_not_fit(cx: &mut TestApp
     show(&view, cx, &column(r#""c""#));
     view.read_with(cx, |root, _| assert!(!root.desynced));
 }
+
+#[gpui_kit::test]
+fn text_and_inline_elements_flow_and_a_link_in_them_clicks(cx: &mut TestAppContext) {
+    let h = harness();
+    let (_view, cx) = open(
+        cx,
+        &column(
+            r#"{"t": "p", "a": {"class": "w-80"}, "c": [
+                {"t": "a", "a": {"phx-click": "go", "class": "font-bold"}, "c": ["Go"]}, " away now"]}"#,
+        ),
+    );
+    h.events();
+    // On "Go".
+    click(cx, 3., 5.);
+    assert_eq!(
+        h.events(),
+        [json!({"type": "click", "window": 0, "event": "go", "values": {}})]
+    );
+    // Past the end of the one line "Go away now": not on the link, which is
+    // a run in the text, not a box as wide as the paragraph.
+    click(cx, 300., 5.);
+    assert!(h.events().is_empty());
+}
