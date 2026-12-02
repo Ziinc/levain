@@ -492,62 +492,62 @@ echo noise > "$dir/notes.txt""#;
         assert!(stderr(&missing).contains("npm: "), "{}", stderr(&missing));
     }
 
+    // A real bundle, from levain-pack alone: on a PATH without cargo or
+    // rustc, which the Tauri CLI needed. The deb bundler needs no tools.
+    #[cfg(target_os = "linux")]
     #[test]
-    fn bundle_stages_the_host_runs_the_bundler_and_collects_the_bundles() {
+    fn bundle_makes_a_deb_with_no_rust_toolchain() {
         let s = Setup::new();
         let host = s.root.join("host-exe");
-        std::fs::write(&host, "exe").unwrap();
+        std::fs::write(&host, "#!/bin/sh\n").unwrap();
+        let lib = s.root.join("lib");
+        std::fs::create_dir_all(&lib).unwrap();
+        std::fs::write(lib.join("app.js"), "render()").unwrap();
         let (project, host_arg) = (s.project.display().to_string(), host.display().to_string());
         let (target, out) = (s.root.join("target"), s.root.join("out"));
         let (target_arg, out_arg) = (target.display().to_string(), out.display().to_string());
-        let args = [
-            "bundle",
-            "--project",
-            &project,
-            "--host",
-            &host_arg,
-            "--host-name",
-            "example_host",
-            "--name",
-            "counter",
-            "--version",
-            "0.1.0",
-            "--identifier",
-            "dev.example.counter",
-            "--bundles",
-            "deb",
-            "--target-dir",
-            &target_arg,
-            "--out",
-            &out_arg,
-            "--resource",
-            "/rel/lib/=release/lib/",
-            "--config",
-            "sign.json",
-        ];
-        let output = s.run(&args);
+        let resource = format!("{}/=app/", lib.display());
+        let output = Command::new(env!("CARGO_BIN_EXE_levain-pack"))
+            .args([
+                "bundle",
+                "--project",
+                &project,
+                "--host",
+                &host_arg,
+                "--host-name",
+                "example_host",
+                "--name",
+                "counter",
+                "--version",
+                "0.1.0",
+                "--identifier",
+                "dev.example.counter",
+                "--bundles",
+                "deb",
+                "--target-dir",
+                &target_arg,
+                "--out",
+                &out_arg,
+                "--resource",
+                &resource,
+            ])
+            .current_dir(&s.root)
+            .env("PATH", "/usr/bin:/bin")
+            .env_remove("CARGO")
+            .env_remove("RUSTC")
+            .output()
+            .unwrap();
         assert!(output.status.success(), "{}", stderr(&output));
-        assert_eq!(
-            std::fs::read(out.join("deb/counter_0.1.0_amd64.deb")).unwrap(),
-            b"deb\n"
-        );
-        assert!(!out.join("deb/notes.txt").exists());
-        let config: serde_json::Value =
-            serde_json::from_slice(&std::fs::read(target.join("tauri.bundle.json")).unwrap())
-                .unwrap();
-        assert_eq!(config["productName"], "counter");
-        assert_eq!(config["bundle"]["resources"]["/rel/lib/"], "release/lib/");
-        assert!(
-            s.log()
-                .contains("npx in project: --yes @tauri-apps/cli@2 bundle"),
-            "{}",
-            s.log()
-        );
-        assert!(
-            s.log().contains("--config sign.json --bundles deb"),
-            "{}",
-            s.log()
-        );
+        let debs: Vec<_> = std::fs::read_dir(out.join("deb"))
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        assert_eq!(debs.len(), 1, "{debs:?}");
+        let deb = std::fs::read(&debs[0]).unwrap();
+        // An ar archive holding a Debian package.
+        assert!(deb.starts_with(b"!<arch>\n"));
+        assert!(deb.windows(13).any(|w| w == b"debian-binary"));
         assert!(stderr(&output).contains("bundled"), "{}", stderr(&output));
     }
 }

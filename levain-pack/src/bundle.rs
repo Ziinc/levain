@@ -1,5 +1,7 @@
-//! Desktop bundles (deb, AppImage, dmg, msi, ...) with the Tauri bundler,
-//! around a host that is already built: nothing is compiled again.
+//! Desktop bundles (deb, AppImage, dmg, msi, ...) with Tauri's bundler as a
+//! library, around a host that is already built: nothing is compiled, and
+//! no Rust toolchain is needed (the Tauri CLI runs `cargo metadata` and
+//! `rustc -vV` even to bundle).
 
 use std::path::{Path, PathBuf};
 
@@ -45,18 +47,97 @@ pub fn config(b: &Bundle) -> Value {
     })
 }
 
-/// The Tauri CLI's arguments, after `npx`.
-pub fn tauri_args(b: &Bundle, config_path: &Path) -> Vec<String> {
-    let mut args: Vec<String> = ["--yes", "@tauri-apps/cli@2", "bundle", "--config"]
-        .map(String::from)
-        .into();
-    args.push(config_path.display().to_string());
-    if let Some(extra) = &b.extra_config {
-        args.extend(["--config".into(), extra.clone()]);
+/// The target the bundles are for: levain-pack's own (see `build.rs`).
+pub const TARGET: &str = env!("LEVAIN_PACK_TARGET");
+
+/// `patch` merged over `base`, as a JSON merge patch: objects merge key by
+/// key, anything else replaces.
+fn merge(base: &mut Value, patch: Value) {
+    match (base, patch) {
+        (Value::Object(base), Value::Object(patch)) => {
+            for (key, value) in patch {
+                merge(base.entry(key).or_insert(Value::Null), value);
+            }
+        }
+        (base, patch) => *base = patch,
     }
-    args.push("--bundles".into());
-    args.extend(b.bundles.iter().cloned());
-    args
+}
+
+fn read_json(path: &Path) -> Result<Value, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// The project's Tauri configuration with this bundle's and the app's own
+/// merged over it, in that order.
+pub fn merged_config(b: &Bundle) -> Result<Value, String> {
+    let project = b.project.join("tauri.conf.json");
+    let mut conf = if project.is_file() {
+        read_json(&project)?
+    } else {
+        json!({})
+    };
+    merge(&mut conf, config(b));
+    if let Some(extra) = &b.extra_config {
+        merge(&mut conf, read_json(Path::new(extra))?);
+    }
+    Ok(conf)
+}
+
+/// The bundler's settings, from the merged configuration. Paths in it are
+/// the project's, as the Tauri CLI resolves them.
+pub fn settings(b: &Bundle) -> Result<tauri_bundler::Settings, String> {
+    use tauri_bundler::{
+        BundleBinary, BundleSettings, PackageSettings, PackageType, SettingsBuilder,
+    };
+    let conf = merged_config(b)?;
+    let text = |v: &Value| v.as_str().map(String::from);
+    let bundle = &conf["bundle"];
+    let path = |p: &str| b.project.join(p).display().to_string();
+    let package_types = b
+        .bundles
+        .iter()
+        .map(|name| {
+            PackageType::from_short_name(name).ok_or_else(|| format!("unknown bundle `{name}`"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let resources_map = bundle["resources"].as_object().map(|map| {
+        map.iter()
+            .map(|(from, to)| (path(from), to.as_str().unwrap_or_default().to_owned()))
+            .collect()
+    });
+    let icon = bundle["icon"]
+        .as_array()
+        .map(|icons| icons.iter().filter_map(|i| i.as_str()).map(path).collect());
+    let package = PackageSettings {
+        product_name: text(&conf["productName"]).unwrap_or_else(|| b.name.clone()),
+        version: text(&conf["version"]).unwrap_or_else(|| b.version.clone()),
+        description: text(&bundle["shortDescription"]).unwrap_or_default(),
+        homepage: text(&bundle["homepage"]),
+        authors: None,
+        default_run: None,
+    };
+    let bundle_settings = BundleSettings {
+        identifier: text(&conf["identifier"]),
+        publisher: text(&bundle["publisher"]),
+        homepage: text(&bundle["homepage"]),
+        icon,
+        resources_map,
+        copyright: text(&bundle["copyright"]),
+        short_description: text(&bundle["shortDescription"]),
+        long_description: text(&bundle["longDescription"]),
+        ..Default::default()
+    };
+    let main = text(&conf["mainBinaryName"]).unwrap_or_else(|| format!("{}_app", b.name));
+    SettingsBuilder::new()
+        .project_out_directory(b.target_dir.join("release"))
+        .package_types(package_types)
+        .package_settings(package)
+        .bundle_settings(bundle_settings)
+        .binaries(vec![BundleBinary::new(main, true)])
+        .target(TARGET.into())
+        .build()
+        .map_err(|e| e.to_string())
 }
 
 /// The host under the names the bundler looks for: its project's binary and
@@ -71,25 +152,16 @@ pub fn stage_host(b: &Bundle) -> Result<(), String> {
     Ok(())
 }
 
-/// The bundles themselves, not the bundler's staging directories, copied to
-/// `out/<format>/`.
-pub fn collect(b: &Bundle) -> Result<Vec<PathBuf>, String> {
+/// Copies each bundle the bundler made (a file, or a directory such as an
+/// `.app`) to `out/<format>/`.
+fn copy_out(out: &Path, bundles: &[tauri_bundler::Bundle]) -> Result<Vec<PathBuf>, String> {
     let mut copied = Vec::new();
-    for format in &b.bundles {
-        let dir = b.target_dir.join("release/bundle").join(format);
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let from = entry.path();
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if !from.is_file() || !name.starts_with(&format!("{}_", b.name)) {
-                continue;
-            }
-            let to_dir = b.out.join(format);
-            std::fs::create_dir_all(&to_dir).map_err(|e| e.to_string())?;
-            let to = to_dir.join(&name);
-            std::fs::copy(&from, &to).map_err(|e| e.to_string())?;
+    for bundle in bundles {
+        let dir = out.join(bundle.package_type.short_name());
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        for from in &bundle.bundle_paths {
+            let to = dir.join(from.file_name().ok_or("a bundle without a name")?);
+            crate::mobile::copy_all(from, &to)?;
             copied.push(to);
         }
     }
@@ -98,20 +170,10 @@ pub fn collect(b: &Bundle) -> Result<Vec<PathBuf>, String> {
 
 pub fn run(b: &Bundle) -> Result<(), String> {
     std::fs::create_dir_all(&b.target_dir).map_err(|e| e.to_string())?;
-    let config_path = b.target_dir.join("tauri.bundle.json");
-    std::fs::write(&config_path, config(b).to_string()).map_err(|e| e.to_string())?;
     stage_host(b)?;
     eprintln!("* bundling {}", b.bundles.join(", "));
-    crate::cmd(
-        &b.project,
-        "npx",
-        &tauri_args(b, &config_path),
-        &[
-            ("CARGO_TARGET_DIR", b.target_dir.display().to_string()),
-            ("NO_STRIP", "true".into()),
-        ],
-    )?;
-    for path in collect(b)? {
+    let bundles = tauri_bundler::bundle_project(&settings(b)?).map_err(|e| e.to_string())?;
+    for path in copy_out(&b.out, &bundles)? {
         eprintln!("* bundled {}", path.display());
     }
     Ok(())
@@ -158,16 +220,55 @@ mod tests {
 
     #[test]
     fn the_apps_own_config_comes_last() {
-        let mut b = bundle(Path::new("/t"));
-        b.extra_config = Some("sign.json".into());
-        assert_eq!(
-            tauri_args(&b, Path::new("c.json")).join(" "),
-            "--yes @tauri-apps/cli@2 bundle --config c.json --config sign.json --bundles deb appimage"
-        );
+        let tmp = tempfile::tempdir().unwrap();
+        let mut b = bundle(tmp.path());
+        std::fs::create_dir_all(&b.project).unwrap();
+        std::fs::write(
+            b.project.join("tauri.conf.json"),
+            r#"{"productName": "host", "bundle": {"icon": ["icons/32x32.png"], "publisher": "Ziinc"}}"#,
+        )
+        .unwrap();
+        let extra = tmp.path().join("app.json");
+        std::fs::write(&extra, r#"{"bundle": {"publisher": "Someone"}}"#).unwrap();
+        b.extra_config = Some(extra.display().to_string());
+        let conf = merged_config(&b).unwrap();
+        // The bundle's names win over the project's; the app's over both.
+        assert_eq!(conf["productName"], "counter");
+        assert_eq!(conf["bundle"]["publisher"], "Someone");
+        assert_eq!(conf["bundle"]["icon"], json!(["icons/32x32.png"]));
     }
 
     #[test]
-    fn stages_the_host_and_collects_only_bundles() {
+    fn the_bundlers_settings_need_no_rust() {
+        let tmp = tempfile::tempdir().unwrap();
+        let b = bundle(tmp.path());
+        std::fs::create_dir_all(&b.project).unwrap();
+        std::fs::write(
+            b.project.join("tauri.conf.json"),
+            r#"{"bundle": {"icon": ["icons/32x32.png"]}}"#,
+        )
+        .unwrap();
+        let s = settings(&b).unwrap();
+        assert_eq!(s.product_name(), "counter");
+        assert_eq!(s.version_string(), "0.1.0");
+        assert_eq!(s.bundle_identifier(), "dev.example.counter");
+        assert_eq!(s.main_binary_name().unwrap(), "counter_app");
+        // Given, so the bundler does not run `rustc --print cfg` for it.
+        assert_eq!(s.target(), TARGET);
+        assert_eq!(
+            s.icons().unwrap(),
+            &[b.project.join("icons/32x32.png").display().to_string()]
+        );
+        assert_eq!(s.project_out_directory(), b.target_dir.join("release"));
+        let unknown = Bundle {
+            bundles: vec!["zip".into()],
+            ..bundle(tmp.path())
+        };
+        assert!(settings(&unknown).err().unwrap().contains("zip"));
+    }
+
+    #[test]
+    fn stages_the_host() {
         let tmp = tempfile::tempdir().unwrap();
         let b = bundle(tmp.path());
         std::fs::write(&b.host, "exe").unwrap();
@@ -177,12 +278,5 @@ mod tests {
             let staged = b.target_dir.join(format!("release/{name}{exe}"));
             assert_eq!(std::fs::read(staged).unwrap(), b"exe");
         }
-
-        let deb = b.target_dir.join("release/bundle/deb");
-        std::fs::create_dir_all(deb.join("counter_0.1.0_amd64")).unwrap();
-        std::fs::write(deb.join("counter_0.1.0_amd64.deb"), "deb").unwrap();
-        std::fs::write(deb.join("other.txt"), "x").unwrap();
-        let copied = collect(&b).unwrap();
-        assert_eq!(copied, [b.out.join("deb/counter_0.1.0_amd64.deb")]);
     }
 }

@@ -350,7 +350,7 @@ A binary that knows nothing about the language. Language packages call it.
 | `target` | Prints the desktop target name: `x86_64-linux`, `aarch64-macos`, `x86_64-windows`, ... |
 | `fetch <base-url> <asset> --sha256 <sums> --cache <dir>` | Downloads a precompiled asset, checks it against a `sha256sum` file and prints its directory |
 | `install <host> <dest>` | Copies the host to `dest`, executable |
-| `bundle --project <dir> --host <exe> --host-name <name> --name <app> --version <v> --identifier <id> --bundles <a,b> --target-dir <dir> --out <dir> [--resource <from>=<to>]... [--config <extra>]` | Desktop bundles (deb, AppImage, dmg, msi, ...) with the Tauri bundler around a built host |
+| `bundle --project <dir> --host <exe> --host-name <name> --name <app> --version <v> --identifier <id> --bundles <a,b> --target-dir <dir> --out <dir> [--resource <from>=<to>]... [--config <extra>]` | Desktop bundles (deb, AppImage, dmg, msi, ...) with Tauri's bundler, as a library, around a built host: no Rust toolchain needed |
 | `ios-crate --host-crate <name> --host-lib <lib name> --host-path <dir> --out <dir> [--feature <f>]... [--default-feature <f>]... [--name <crate>] [--product-name <n>] [--version <v>] [--identifier <id>]` | Writes the iOS wrapper crate: a `staticlib` re-exporting the host's `run`. Every host needs one beside it |
 | `init <android\|ios> --project <dir> --config <json> [--signing-env <PREFIX>] [--ldflags <flags>] [--env K=V]...` | Generates the Tauri mobile project, patched for levain |
 | `build <android\|ios> --project <dir> --config <json> [--product <ext>=<path>]... [--env K=V]... [-- <tauri args>]` | Builds it and copies each output with extension `<ext>` (such as `apk`) to its path |
