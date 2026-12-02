@@ -68,5 +68,14 @@
   {"name": "haptics.impact with an unknown style", "json": {"call": "haptics.impact", "ref": 77, "args": {"style": "loud"}}, "reply": {"type": "reply", "ref": 77, "result": null, "error": "haptics.impact: `style`: unknown variant `loud`, expected one of `light`, `medium`, `heavy`, `soft`, `rigid`"}},
   {"name": "update.check", "json": {"call": "update.check", "ref": 80, "args": {}}},
   {"name": "update.install", "json": {"call": "update.install", "ref": 81, "args": {}}},
-  {"name": "app.restart", "json": {"call": "app.restart", "ref": 82, "args": {}}}
+  {"name": "app.restart", "json": {"call": "app.restart", "ref": 82, "args": {}}},
+  {"name": "share.open", "json": {"call": "share.open", "ref": 90, "args": {"text": "Join me", "url": "https://example.com/invite/7", "title": "Invite"}}},
+  {"name": "secret.get", "json": {"call": "secret.get", "ref": 91, "args": {"service": "com.example.mail", "key": "token"}}},
+  {"name": "secret.set", "json": {"call": "secret.set", "ref": 92, "args": {"key": "token", "value": "s3cret", "service": "com.example.mail"}}},
+  {"name": "secret.delete", "json": {"call": "secret.delete", "ref": 93, "args": {"key": "token"}}},
+  {"name": "back.intercept", "json": {"call": "back.intercept", "ref": 94, "args": {"on": true}}},
+  {"name": "biometric.status", "json": {"call": "biometric.status", "ref": 95, "args": {}}},
+  {"name": "biometric.authenticate", "json": {"call": "biometric.authenticate", "ref": 96, "args": {"reason": "Unlock your notes", "allow_passcode": true}}},
+  {"name": "device.load_plugins", "json": {"call": "device.load_plugins", "ref": 97, "args": {}}},
+  {"name": "secret.set without a value", "json": {"call": "secret.set", "ref": 98, "args": {"key": "token"}}, "reply": {"type": "reply", "ref": 98, "result": null, "error": "secret.set: no `value`"}}
 ]

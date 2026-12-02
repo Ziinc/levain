@@ -1156,7 +1156,7 @@ pub(crate) mod fixture {
         }
     }
 
-    const CALLS: [&str; 44] = [
+    const CALLS: [&str; 52] = [
         "clipboard.read",
         "clipboard.write",
         "app.appearance",
@@ -1198,6 +1198,14 @@ pub(crate) mod fixture {
         "location.current",
         "location.permission",
         "location.request_permission",
+        "share.open",
+        "secret.get",
+        "secret.set",
+        "secret.delete",
+        "back.intercept",
+        "biometric.status",
+        "biometric.authenticate",
+        "device.load_plugins",
         "update.check",
         "update.install",
         "app.restart",

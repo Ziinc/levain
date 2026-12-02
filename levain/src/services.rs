@@ -29,6 +29,7 @@ pub fn notify<R: tauri::Runtime>(app: &tauri::AppHandle<R>, args: &Value) -> Res
     {
         return Err(missing("notification plugin"));
     }
+    crate::device::ensure_plugins_loaded(app)?;
     let mut builder = app.notification().builder().title(args.title);
     if let Some(body) = args.body {
         builder = builder.body(body);
@@ -50,6 +51,7 @@ pub fn notification_permission<R: tauri::Runtime>(
     {
         return Err(missing("notification plugin"));
     }
+    crate::device::ensure_plugins_loaded(app)?;
     let notification = app.notification();
     let state = if request {
         notification.request_permission()

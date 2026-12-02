@@ -184,15 +184,31 @@ pub fn run<R: Runtime>(runtime: R, #[allow(unused_mut)] mut context: tauri::Cont
 /// path resolver, so it is `None`: only phones unpack into it.
 #[cfg(desktop)]
 fn desktop_paths(context: &tauri::Context<tauri::Wry>) -> AppPaths {
+    let exe = std::env::current_exe().ok();
+    let info = bundled_package_info(context.package_info(), exe.as_deref());
     AppPaths {
-        exe: std::env::current_exe().ok(),
-        resources: tauri::utils::platform::resource_dir(
-            context.package_info(),
-            &tauri::Env::default(),
-        )
-        .ok(),
+        resources: tauri::utils::platform::resource_dir(&info, &tauri::Env::default()).ok(),
+        exe,
         data: None,
     }
+}
+
+/// `info` named as the bundle the host is in: levain-pack names the host
+/// `<app>_app`, and on Linux the resources are in `/usr/lib/<app>`, not under
+/// the name the host was built with.
+#[cfg(desktop)]
+fn bundled_package_info(
+    info: &tauri::PackageInfo,
+    exe: Option<&std::path::Path>,
+) -> tauri::PackageInfo {
+    let mut info = info.clone();
+    let stem = exe
+        .and_then(std::path::Path::file_stem)
+        .and_then(|s| s.to_str());
+    if let Some(app) = stem.and_then(|s| s.strip_suffix("_app")) {
+        info.name = app.to_owned();
+    }
+    info
 }
 
 /// Starts GPUI's side of the host once its app is up: gpui-kit's components
@@ -402,6 +418,22 @@ mod tests {
         assert_eq!(lazy_zero(&Ok(app_with_cli(None))), None);
         // No app: the notice opens at once.
         assert_eq!(lazy_zero(&Err("missing".into())), None);
+    }
+
+    #[cfg(desktop)]
+    #[test]
+    fn a_bundled_host_looks_for_resources_under_the_apps_name() {
+        let context: tauri::Context<tauri::Wry> =
+            tauri::test::mock_context(tauri::test::noop_assets());
+        let built = context.package_info();
+        // levain-pack renames the host `<app>_app`; Linux resources are in
+        // /usr/lib/<app>, not under the name the host was built with.
+        let bundled =
+            bundled_package_info(built, Some(std::path::Path::new("/usr/bin/counter_app")));
+        assert_eq!(bundled.name, "counter");
+        let unbundled = bundled_package_info(built, Some(std::path::Path::new("/x/example_host")));
+        assert_eq!(unbundled.name, built.name);
+        assert_eq!(bundled_package_info(built, None).name, built.name);
     }
 
     #[cfg(desktop)]

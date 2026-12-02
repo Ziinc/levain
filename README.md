@@ -18,6 +18,7 @@ This README is for people building a language host.
 | `levain-abi` | lib | The C ABI: `HostApi`, `EventSink`, `ABI_VERSION`. No dependencies |
 | `levain` | lib | Renderer, bridge, component sets, platform calls, app startup, mobile unpacking, the `Runtime` trait |
 | `levain-pack` | bin | Packaging: precompiled host download, desktop bundles, Android and iOS projects |
+| `levain-device` | lib | levain's own Tauri phone plugin (Kotlin and Swift): share sheet, Keystore/Keychain secrets, Android's back button, and the webview setup other plugins need |
 | `levain-build` | lib | Build-script helpers for hosts: `build()` (tauri-build without a second Windows manifest) and `env_var()` (a variable or its `TAURI_` twin) |
 
 `examples/echo` is a host with no language: a counter written in Rust
@@ -85,6 +86,7 @@ has `crate-type = ["staticlib", "cdylib", "rlib"]`.
 | --- | --- | --- |
 | `components-gpui-kit` | yes | Compiles in the `gpui-kit` native component set |
 | `components-gpui-bootstrap` | no | Compiles in the `gpui-bootstrap` set: Bootstrap 5's button, badge, alert, card, progress, spinner, close button and text styles as `bs-*` tags |
+| `biometric` | no | `biometric.*` calls on phones. iOS apps need `NSFaceIDUsageDescription` (`levain-pack init --ios-info`) |
 | `geolocation` | no | `location.*` calls on phones. It adds the location permissions to every app built with it |
 | `playwright` | no | Serves the windows to Playwright clients when `GPUI_PLAYWRIGHT` is set (a port, such as `9333`). `GPUI_PLAYWRIGHT_ENDPOINT_FILE` names a file the endpoint is written to. For test builds only |
 
@@ -171,6 +173,7 @@ event has `type`; `window` is the window number.
 | `open` | `urls`: the app was opened with them (deep links; files on macOS) |
 | `tray` | `event`: `click` or `double-click` on the tray icon |
 | `shortcut` | `keys`: a global shortcut, as registered, was pressed |
+| `back` | | Android's back button, while `back.intercept` is on |
 | `instance` | `args`, `cwd`: the app was started again while running, with `single_instance` (window 0 is focused; the new process exits) |
 | `reply` | `ref`, `result`, and `error` on failure |
 
@@ -215,6 +218,14 @@ null` and `"error": "<call>: <message>"`. An unknown call is an error reply.
 | `haptics.selection` | | `null` |
 | `location.current` | `high_accuracy?` | `{latitude, longitude, accuracy, altitude, speed, heading, timestamp}`. Phones, with the host's `geolocation` feature |
 | `location.permission`, `location.request_permission` | | `granted`, `denied`, `prompt` or `promptWithRationale` |
+| `share.open` | `text?`, `url?` (one of them), `title?` | `null`, once the share sheet is shown. Phones only |
+| `secret.get` | `key`, `service?` (default: the app's identifier) | The stored string, or `null` |
+| `secret.set` | `key`, `value`, `service?` | `null`. Kept by the Android Keystore, the iOS or macOS Keychain, Windows Credential Manager or the Linux Secret Service |
+| `secret.delete` | `key`, `service?` | `null` |
+| `back.intercept` | `on?` (default `true`) | `null`. While on, Android's back button sends `back` events instead of leaving the app; a no-op elsewhere |
+| `biometric.status` | | `{available, kind: fingerprint\|face\|none, error}`. Phones, with the `biometric` feature |
+| `biometric.authenticate` | `reason`, `allow_passcode?` | `true` when the user passed, `false` when they cancelled or failed |
+| `device.load_plugins` | | `null`. Runs the phone plugins' setup (see below); the other calls do it first themselves |
 | `update.check` | | `null` for no update, else `{version, current_version, date, notes}`. Desktop, with `updater` |
 | `update.install` | | As `update.check`, once the update is downloaded and installed |
 | `app.restart` | | `null`, sent before the app restarts (after an update) |
@@ -325,6 +336,13 @@ levain's own tests run the first two against `patch.rs` and `events.rs`.
 
 ## Mobile
 
+Tauri's phone plugins finish setting up when a webview is created, and a
+levain app has none. `levain-device`, levain's own phone plugin, hands
+them an offscreen webview before the first call that needs a plugin. It
+also holds the share sheet, phone secrets and the back button. The barcode
+scanner plugin draws its camera behind the app's webview, so it cannot
+work in a levain app and is not offered.
+
 On Android and iOS the app ships inside the host library. Set
 `LEVAIN_APP_ARCHIVE` to a `.tar.gz` of the app when building the host.
 `levain/build.rs` embeds it (a `TAURI_`-prefixed name is read too, as Tauri's
@@ -352,7 +370,7 @@ A binary that knows nothing about the language. Language packages call it.
 | `install <host> <dest>` | Copies the host to `dest`, executable |
 | `bundle --project <dir> --host <exe> --host-name <name> --name <app> --version <v> --identifier <id> --bundles <a,b> --target-dir <dir> --out <dir> [--resource <from>=<to>]... [--config <extra>]` | Desktop bundles (deb, AppImage, dmg, msi, ...) with Tauri's bundler, as a library, around a built host: no Rust toolchain needed |
 | `ios-crate --host-crate <name> --host-lib <lib name> --host-path <dir> --out <dir> [--feature <f>]... [--default-feature <f>]... [--name <crate>] [--product-name <n>] [--version <v>] [--identifier <id>]` | Writes the iOS wrapper crate: a `staticlib` re-exporting the host's `run`. Every host needs one beside it |
-| `init <android\|ios> --project <dir> --config <json> [--signing-env <PREFIX>] [--ldflags <flags>] [--env K=V]...` | Generates the Tauri mobile project, patched for levain |
+| `init <android\|ios> --project <dir> --config <json> [--signing-env <PREFIX>] [--ldflags <flags>] [--android-permission <name>]... [--ios-info <Key>=<text>]... [--env K=V]...` | Generates the Tauri mobile project, patched for levain. `--android-permission` declares a permission the app's own code needs (plugins declare theirs); `--ios-info` adds an Info.plist string, such as `NSCameraUsageDescription=Scans tickets`, through the host project's `Info.ios.plist` |
 | `build <android\|ios> --project <dir> --config <json> [--product <ext>=<path>]... [--env K=V]... [-- <tauri args>]` | Builds it and copies each output with extension `<ext>` (such as `apk`) to its path |
 
 Unknown options are an error. Tagged releases attach `levain-pack` binaries

@@ -14,6 +14,7 @@
 //!     [--product-name <n>] [--version <v>] [--identifier <id>]
 //! levain-pack init <android|ios> --project <dir> --config <json>
 //!     [--signing-env <PREFIX>] [--ldflags <flags>] [--env K=V]...
+//!     [--android-permission <name>]... [--ios-info <Key>=<text>]...
 //! levain-pack build <android|ios> --project <dir> --config <json>
 //!     [--product <ext>=<path>]... [--env K=V]... [-- <tauri args>]
 //! ```
@@ -91,6 +92,12 @@ fn run(args: &[String]) -> Result<(), String> {
                 let options = mobile::Init {
                     signing_env: opts.maybe("signing-env"),
                     ldflags: opts.maybe("ldflags"),
+                    android_permissions: opts.all("android-permission"),
+                    ios_info: opts
+                        .all("ios-info")
+                        .iter()
+                        .map(|kv| split_pair(kv))
+                        .collect::<Result<_, _>>()?,
                 };
                 mobile::init(platform, &project, &config, &options, &env)?;
             } else {
